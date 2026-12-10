@@ -1,113 +1,87 @@
-% only models a charging cycle (currently 1d lumped cap)
-dt = 60;              % s
+function [Nodes] = TES_charging(Tinit, Tair, Length, Height, XNodeTot, YNodeTot, a)
+
+%assumes perfectly insulated top and sides
+% only models a charging cycle
+%a (thermal Diffusivity) (k/(Cp * rho) in terms of m^2/ second
+%temperatures in terms of  C
+%lengths in terms of m
+%need at least 3 Nodes per side
+
+
+dt = 10;              % s
 t_end = 24*3600;       % s (one day charging period)
 time = 0:dt:t_end;
 
 N = length(time);
 
-% TES properties
-m_TES = 50000;        % kg
-cp_TES = 4.18;        % kJ/kg-K
-T0 = 25;              % C
 
-% Hot-fluid input
-T_in = 90;            % C
 
+%distance between Nodes
+dx = Length/(XNodeTot - 1);
+dy = Height/( YNodeTot - 1);
 % Effective heat-transfer conductance (place holder for now)
-UA = 10;             % kW/K
 
-% Storage
-T_TES = zeros(1,N);
-T_TES(1) = T0;
 
-Qin = zeros(1,N);
+Nodes = zeros(XNodeTot, YNodeTot,N);
+%setting each node to the initial temp
+Nodes(:,:,1) = Tinit;
+Nodes(end,:,:) = Tair;
 
-% Time loop
-for i = 1:N-1
 
-    % Heat transfer into TES
-    Qin(i) = UA * (T_in - T_TES(i));   % kW
+%time loop
+for t = 1:N-1
 
-    % Temperature derivative
-    dTdt = Qin(i) / (m_TES * cp_TES);
+    % Interior Nodes
+    for i = 2:YNodeTot -1
+        for j = 2:XNodeTot -1
+            Nodes(i,j,t+1) = Nodes(i,j,t) + a*dt*(((Nodes(i,j+1,t) - 2*Nodes(i,j,t) + Nodes(i,j-1,t))/(dx * dx)) + ((Nodes(i+1,j,t) - 2*Nodes(i,j,t) + Nodes(i-1,j,t))/(dy * dy)));
+        end
+    end
 
-    % Euler update
-    T_TES(i+1) = T_TES(i) + dTdt*dt;
+    %insulated left side
+    for i = 2:YNodeTot -1
+        Nodes(i,1,t+1) = Nodes(i,1,t) + a*dt*((( 2 * (Nodes(i,2,t) - Nodes(i,1,t)))/(dx * dx)) + ((Nodes(i+1,1,t) - 2*Nodes(i,1,t) + Nodes(i-1,1,t))/(dy * dy)));
+    end
+    
+    %insulated right side
+    for i = 2:YNodeTot -1
+        Nodes(i,end,t+1) = Nodes(i,end,t) + a*dt*((( 2 * (Nodes(i,end-1,t) - Nodes(i,end,t)))/(dx * dx)) + ((Nodes(i+1,end,t) - 2*Nodes(i,end,t) + Nodes(i-1,end,t))/(dy * dy)));
+    end
+
+    %insulated top
+    for j = 2:XNodeTot -1
+        Nodes(1, j, t+1) = Nodes(1,j,t) + a*dt*(((Nodes(1,j+1,t) - 2*Nodes(1,j,t) + Nodes(1,j-1,t))/(dx * dx)) + ((2*(Nodes(2,j,t) - Nodes(1,j,t)))/(dy * dy)));
+    end
+
+    %insulated top left corner
+    Nodes(1,1,t+1) =  Nodes(1,1,t) + a*dt*( (2 * (Nodes(1,2,t) - Nodes(1,1,t)) / (dx * dx)) + (2 * (Nodes(2,1,t) - Nodes(1,1,t)) / (dy * dy))  );
+
+    %insulated top right corner
+    Nodes(1,end,t+1) =  Nodes(1,end,t) + a*dt*( (2 * (Nodes(1,end-1,t) - Nodes(1, end,t)) / (dx * dx)) + (2 * (Nodes(2,end,t) - Nodes(1, end,t)) / (dy * dy))  );
+end
+
+
+
+figure
+
+for n = 1:(N/60)
+
+    imagesc(Nodes(:,:,n))
+
+    colorbar
+
+    clim([Tinit Tair])
+
+    xlabel('x node')
+    ylabel('y node')
+
+    title (sprintf('TES Temperature at t = %.1f min', time(n)));
+
+    drawnow
 
 end
 
-Qin(N) = UA * (T_in - T_TES(N));
 
-% Plot temperature
-figure
-plot(time/3600,T_TES,'LineWidth',1.5)
-xlabel('Time [hr]')
-ylabel('TES Temperature [C]')
-grid on
-title ('Temp vs Time')
 
-% Plot charging heat
-figure
-plot(time/3600,Qin,'LineWidth',1.5)
-xlabel('Time [hr]')
-ylabel('Heat Input [kW]')
-grid on
-title ('energy absorbed vs time')
 
-%% discharging
 
-% only models a charging cycle (currently 1d lumped cap)
-dt = 60;              % s
-t_end = 24*3600;       % s (one day charging period)
-time = 0:dt:t_end;
-
-N = length(time);
-
-% TES properties
-m_TES = 50000;        % kg
-cp_TES = 4.18;        % kJ/kg-K
-T0 = 90;              % C
-
-% Hot-fluid input
-T_in = 25;            % C
-
-% Effective heat-transfer conductance (place holder for now)
-UA = 10;             % kW/K
-
-% Storage
-T_TES = zeros(1,N);
-T_TES(1) = T0;
-
-Qin = zeros(1,N);
-
-% Time loop
-for i = 1:N-1
-
-    % Heat transfer into TES
-    Qin(i) = UA * (T_in - T_TES(i));   % kW
-
-    % Temperature derivative
-    dTdt = Qin(i) / (m_TES * cp_TES);
-
-    % Euler update
-    T_TES(i+1) = T_TES(i) + dTdt*dt;
-
-end
-
-Qin(N) = UA * (T_in - T_TES(N));
-
-% Plot temperature
-figure
-plot(time/3600,T_TES,'LineWidth',1.5)
-xlabel('Time [hr]')
-ylabel('TES Temperature [C]')
-grid on
-title ('Temp vs Time')
-
-% Plot charging heat
-figure
-plot(time/3600,Qin,'LineWidth',1.5)
-xlabel('Time [hr]')
-ylabel('Heat Input [kW]')
-grid on
-title ('energy absorbed vs time')
