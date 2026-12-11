@@ -80,8 +80,9 @@ for n = 1:(N/60) %check every minute
 
     colormap("jet")
 
-    xlabel('x node')
-    ylabel('y node')
+    xlabel('X Nodal Position')
+    ylabel('Y Nodal Position')
+   
 
     title (sprintf('TES Temperature at t = %.1f min', time(n)));
 
