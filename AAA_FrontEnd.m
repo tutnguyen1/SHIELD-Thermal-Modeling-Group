@@ -70,4 +70,4 @@ disp(R);
 
 %% trying the charging TES
 
-TES_charging(20, 100, 0.05, 0.05, 5, 5, 1e-6);
+TES_charging(20, 100, 1, 0.5, 100, 50, 1e-6);

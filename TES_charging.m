@@ -8,7 +8,7 @@ function [Nodes] = TES_charging(Tinit, Tair, Length, Height, XNodeTot, YNodeTot,
 %need at least 3 Nodes per side
 
 
-dt = 10;              % s
+dt = 1;              % s
 t_end = 24*3600;       % s (one day charging period)
 time = 0:dt:t_end;
 
@@ -16,13 +16,19 @@ N = length(time);
 
 
 
-%distance between Nodes
+%distance between Nodes checks Fourier number
 dx = Length/(XNodeTot - 1);
 dy = Height/( YNodeTot - 1);
+Fo_x = (a*dt)/(dx*dx);
+Fo_y = (a*dt)/(dy*dy);
+Fo_sum = Fo_x + Fo_y;
+if Fo_sum > 0.5
+    error("Fourier number is above 0.5, reduce the amount of nodes");
+end
 % Effective heat-transfer conductance (place holder for now)
 
 
-Nodes = zeros(XNodeTot, YNodeTot,N);
+Nodes = zeros(YNodeTot, XNodeTot,N);
 %setting each node to the initial temp
 Nodes(:,:,1) = Tinit;
 Nodes(end,:,:) = Tair;
@@ -61,16 +67,18 @@ for t = 1:N-1
 end
 
 
-
+%animation stuff
 figure
 
-for n = 1:(N/60)
-
-    imagesc(Nodes(:,:,n))
+for n = 1:(N/60) %check every minute
+    Time_Step = n*60;
+    imagesc(Nodes(:,:,Time_Step))
 
     colorbar
 
     clim([Tinit Tair])
+
+    colormap("jet")
 
     xlabel('x node')
     ylabel('y node')
